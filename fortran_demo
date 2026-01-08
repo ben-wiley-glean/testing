@@ -1,0 +1,80 @@
+module math_lib
+    implicit none
+    private
+    public :: base_func, quadratic_func, integrator
+
+    ! Abstract base class for a mathematical function
+    type, abstract :: base_func
+    contains
+        procedure(interface_eval), deferred :: eval
+    end type base_func
+
+    ! Interface definition for the evaluation method
+    abstract interface
+        pure function interface_eval(this, x) result(res)
+            import :: base_func
+            class(base_func), intent(in) :: this
+            real(8), intent(in)          :: x
+            real(8)                      :: res
+        end function interface_eval
+    end interface
+
+    ! Concrete implementation: f(x) = a*x^2 + b*x + c
+    type, extends(base_func) :: quadratic_func
+        real(8) :: a, b, c
+    contains
+        procedure :: eval => eval_quadratic
+    end type quadratic_func
+
+contains
+
+    pure function eval_quadratic(this, x) result(res)
+        class(quadratic_func), intent(in) :: this
+        real(8), intent(in)               :: x
+        real(8)                           :: res
+        res = this%a*x**2 + this%b*x + this%c
+    end function eval_quadratic
+
+    ! A 'sophisticated' integrator using the Trapezoidal rule
+    function integrator(func, lower, upper, steps) result(area)
+        class(base_func), intent(in) :: func
+        real(8), intent(in)          :: lower, upper
+        integer, intent(in)          :: steps
+        real(8)                      :: area
+        real(8)                      :: dx, x
+        integer                      :: i
+
+        dx = (upper - lower) / steps
+        area = 0.5d0 * (func%eval(lower) + func%eval(upper))
+
+        do i = 1, steps - 1
+            x = lower + i * dx
+            area = area + func%eval(x)
+        end do
+
+        area = area * dx
+    end function integrator
+
+end module math_lib
+
+! --- Main Program ---
+program main
+    use math_lib
+    implicit none
+
+    type(quadratic_func) :: my_poly
+    real(8)              :: result
+    integer              :: n_steps = 100000
+
+    ! Initialize quadratic: f(x) = 1.0*x^2 + 0*x + 0
+    my_poly = quadratic_func(a=1.0d0, b=0.0d0, c=0.0d0)
+
+    ! Integrate x^2 from 0 to 1
+    ! Analytical solution is [x^3 / 3] from 0 to 1 = 0.333...
+    result = integrator(my_poly, 0.0d0, 1.0d0, n_steps)
+
+    print *, "Integrating f(x) = x^2 from 0.0 to 1.0"
+    print "(A, F12.10)", " Numerical Result: ", result
+    print "(A, F12.10)", " Analytical Error: ", abs(result - (1.0d0/3.0d0))
+
+end program main
